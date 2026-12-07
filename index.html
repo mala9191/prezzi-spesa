@@ -120,7 +120,7 @@ input[type=text],input[type=date],input:not([type]),select{width:100%;height:48p
 <div class="seg" id="negs"></div>
 <button class="more" id="altri-b" aria-expanded="false">Altri negozi</button>
 <div id="altri" hidden style="margin-top:10px">
-<p class="note">Tocca un negozio per sceglierlo. La stella lo mette tra quelli ad accesso rapido.</p>
+<p class="note">Tocca un negozio per sceglierlo. La stella lo mette tra quelli ad accesso rapido, la matita serve per rinominarlo o eliminarlo.</p>
 <div id="altri-list"></div>
 <div class="lab">Nuovo negozio</div>
 <div class="line"><input id="nn" aria-label="Nome negozio"><input id="nl" aria-label="Località"></div>
@@ -212,7 +212,7 @@ const stem=s=>norm(s).split(' ')[0].replace(/[aeiou]$/,'');
 const DIX=CATS.flatMap(c=>DICT[c].map(w=>({w,c})));
 function catOf(name){const q=norm(name);if(!q)return '';let hit=DIX.find(d=>norm(d.w)===q);if(hit)return hit.c;let best='';let bl=0;for(const d of DIX){const w=norm(d.w);if(q.includes(w)&&w.length>bl){best=d.c;bl=w.length}}return best}
 const S={tab:'cerca',q:'',prod:null,sub:null,del:null,storico:false,edit:null,rng:'6m',ug:null};
-const I={scl:{},neg:'emisfero',altri:false,prod:null,nuovo:false,unita:'kg',sub:'',modo:'unit',off:false,sess:[]};
+const I={nedit:null,ndel:false,scl:{},neg:'emisfero',altri:false,prod:null,nuovo:false,unita:'kg',sub:'',modo:'unit',off:false,sess:[]};
 
 const LK='prezzi-spesa-v1';
 function lload(){try{const o=JSON.parse(localStorage.getItem(LK)||'{}');P=o.P||[];R=o.R||[];N=o.N||DEFN.map(x=>({...x}))}catch(e){N=DEFN.map(x=>({...x}))}}
@@ -222,7 +222,7 @@ const store={
  async add(col,data){if(local){const id=Math.random().toString(36).slice(2,11);arr(col).push({id,...data});lsave();refresh();return id}const ref=await db.collection(col).add(data);return ref.id},
  async set(col,id,data){if(local){const a=arr(col);const i=a.findIndex(d=>d.id===id);if(i>=0)a[i]={id,...data};else a.push({id,...data});lsave();refresh();return}await db.collection(col).doc(id).set(data)},
  async update(col,id,data){if(local){const x=arr(col).find(d=>d.id===id);if(x)Object.assign(x,data);lsave();refresh();return}await db.collection(col).doc(id).update(data)},
- async del(col,id){if(local){if(col==='prodotti')P=P.filter(d=>d.id!==id);else R=R.filter(d=>d.id!==id);lsave();refresh();return}await db.collection(col).doc(id).delete()}
+ async del(col,id){if(local){if(col==='prodotti')P=P.filter(d=>d.id!==id);else if(col==='negozi')N=N.filter(d=>d.id!==id);else R=R.filter(d=>d.id!==id);lsave();refresh();return}await db.collection(col).doc(id).delete()}
 };
 
 function unitOf(p){return UN[p&&p.unita]||UN.kg}
@@ -349,7 +349,7 @@ function drawChart(){
  chartRO=new ResizeObserver(draw);chartRO.observe(s);draw();
 }
 
-function editState(p){return {id:p.id,scala:{...(p.scala||{})},nome:p.nome,cat:p.categoria||'',unita:UN[p.unita]?p.unita:'kg',tipi:(p.sottotipi||[]).map(s=>({orig:s,nome:s,unita:ukey(p,s)})),err:'',delConf:false}}
+function editState(p){return {id:p.id,scala:{...(p.scala||{})},nome:p.nome,cat:p.categoria||'',unita:UN[p.unita]?p.unita:'kg',tipi:(p.sottotipi||[]).map(s=>({orig:s,nome:s,unita:ukey(p,s)})),removed:[],tconf:-1,err:'',delConf:false}}
 function readEdit(){const E=S.edit;if(!E||!$('e-nome'))return;E.nome=$('e-nome').value;E.cat=$('e-cat').value;
  document.querySelectorAll('[data-ti]').forEach(x=>{const t=E.tipi[+x.dataset.ti];if(t)t.nome=x.value});
  document.querySelectorAll('[data-tu]').forEach(x=>{const t=E.tipi[+x.dataset.tu];if(t)t.unita=x.value})}
@@ -360,7 +360,8 @@ function renderEdit(p,allCats){
  '<label for="e-cat">Categoria</label><select id="e-cat"><option value="">Senza categoria</option>'+allCats.map(c=>'<option'+(c===E.cat?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'+
  '<div class="lab">Unità di prezzo del prodotto</div><div class="seg" id="e-un">'+Object.keys(UN).map(k=>'<button data-eu="'+k+'" aria-pressed="'+(k===E.unita)+'">'+esc(UN[k].l)+'</button>').join('')+'</div>'+
  '<div class="lab">Tipi</div>'+(E.tipi.length?'':'<p class="note" style="margin:0 0 8px">Nessun tipo.</p>')+
- E.tipi.map((t,i)=>{const n=t.orig?rowsOf(p.id,t.orig).length:0;return '<div class="nrow"><input data-ti="'+i+'" value="'+esc(t.nome)+'" aria-label="Nome del tipo"><select data-tu="'+i+'" aria-label="Unità del tipo" style="width:110px;flex:none">'+uopt(t.unita)+'</select><button class="star" data-trm="'+i+'" aria-label="Togli il tipo">✕</button></div>'+(n?'<p class="note" style="margin:-2px 0 8px">'+n+' prezzi salvati</p>':'')}).join('')+
+ E.tipi.map((t,i)=>{const n=t.orig?rowsOf(p.id,t.orig).length:0;return '<div class="nrow"><input data-ti="'+i+'" value="'+esc(t.nome)+'" aria-label="Nome del tipo"><select data-tu="'+i+'" aria-label="Unità del tipo" style="width:110px;flex:none">'+uopt(t.unita)+'</select><button class="star" data-trm="'+i+'" aria-label="Elimina il tipo">✕</button></div>'+(E.tconf===i?'<div class="conf" style="border:0;padding:0 0 10px">Eliminare il tipo '+esc(t.orig)+(n===1?' e il suo prezzo':' e i suoi '+n+' prezzi')+'?<button class="y" data-tdel="'+i+'">Elimina</button><button data-tno="1">Annulla</button></div>':n?'<p class="note" style="margin:-2px 0 8px">'+n+' prezzi salvati</p>':'')}).join('')+
+ (E.removed.length?'<p class="note" style="margin:0 0 8px;color:var(--red)">Verranno eliminati quando premi Salva: '+E.removed.map(esc).join(', ')+'</p>':'')+
  '<button class="more" data-act="eadd" style="border-style:solid">+ Aggiungi tipo</button>'+
  [...new Set([E.unita,...E.tipi.map(t=>t.unita)])].filter(k=>UN[k]&&UN[k].n).map(k=>'<div class="lab">Mostra i prezzi '+esc(UN[k].b)+' come</div><div class="seg">'+SCALE.map(f=>'<button data-esc="'+k+':'+f+'" aria-pressed="'+(((+E.scala[k])||1)===f)+'">'+esc(f>1?'€/'+f+' '+UN[k].n:UN[k].l)+'</button>').join('')+'</div>').join('')+
  '<p class="note" style="margin:10px 0 0">Cambiando un\'unità i prezzi già salvati non vengono convertiti: restano con il numero che avevi inserito.</p>'+
@@ -376,12 +377,11 @@ async function saveEdit(){
  else if(P.some(x=>x.id!==p.id&&norm(x.nome)===norm(nome)))E.err='Esiste già un prodotto con questo nome.';
  const tipi=E.tipi.map(t=>({...t,nome:t.nome.trim()})).filter(t=>t.nome||t.orig);
  if(!E.err){for(const t of tipi){if(!t.nome){E.err='Un tipo è senza nome: scrivilo o toglilo con ✕.';break}}}
- if(!E.err){const ns=tipi.map(t=>norm(t.nome));if(new Set(ns).size!==ns.length)E.err='Due tipi hanno lo stesso nome.'}
- if(!E.err){const kept=new Set(tipi.filter(t=>t.orig).map(t=>t.orig));for(const s of p.sottotipi||[]){if(!kept.has(s)&&rowsOf(p.id,s).length){E.err='Il tipo "'+s+'" ha prezzi salvati: eliminali prima di togliere il tipo, oppure rinominalo.';break}}}
- if(E.err){renderCerca();return}
+ if(!E.err){const ns=tipi.map(t=>norm(t.nome));if(new Set(ns).size!==ns.length)E.err='Due tipi hanno lo stesso nome.'} if(E.err){renderCerca();return}
  const unitaTipi={};for(const t of tipi)unitaTipi[t.nome]=t.unita;
  try{
   await store.update('prodotti',p.id,{nome,categoria:E.cat,unita:E.unita,sottotipi:tipi.map(t=>t.nome),unitaTipi,scala:{...E.scala}});
+  for(const s of E.removed)for(const r of rowsOf(p.id,s))await store.del('prezzi',r.id);
   for(const t of tipi)if(t.orig&&t.orig!==t.nome)for(const r of rowsOf(p.id,t.orig))await store.update('prezzi',r.id,{sotto:t.nome});
   S.edit=null;S.sub=null;renderCerca();$('stato').textContent='Prodotto aggiornato.';
  }catch(err){E.err='Salvataggio non riuscito. Riprova.';renderCerca()}
@@ -396,7 +396,10 @@ $('res').addEventListener('click',async e=>{
  if(b.dataset.eu){readEdit();S.edit.unita=b.dataset.eu;renderCerca();return}
  if(b.dataset.esc){readEdit();const [k,f]=b.dataset.esc.split(':');S.edit.scala[k]=+f;renderCerca();return}
  if(b.dataset.act==='eadd'){readEdit();S.edit.tipi.push({orig:'',nome:'',unita:S.edit.unita});renderCerca();const l=document.querySelectorAll('[data-ti]');if(l.length)l[l.length-1].focus();return}
- if(b.dataset.trm!==undefined){readEdit();S.edit.tipi.splice(+b.dataset.trm,1);renderCerca();return}
+ if(b.dataset.trm!==undefined){readEdit();const i=+b.dataset.trm;const t=S.edit.tipi[i];const p=P.find(x=>x.id===S.edit.id);
+  if(t&&t.orig&&p&&rowsOf(p.id,t.orig).length){S.edit.tconf=i}else{if(t&&t.orig)S.edit.removed.push(t.orig);S.edit.tipi.splice(i,1);S.edit.tconf=-1}renderCerca();return}
+ if(b.dataset.tdel!==undefined){readEdit();const i=+b.dataset.tdel;const t=S.edit.tipi[i];if(t){S.edit.removed.push(t.orig);S.edit.tipi.splice(i,1)}S.edit.tconf=-1;renderCerca();return}
+ if(b.dataset.tno){readEdit();S.edit.tconf=-1;renderCerca();return}
  if(b.dataset.act==='esave'){await saveEdit();return}
  if(b.dataset.act==='edel'){readEdit();S.edit.delConf=true;renderCerca();return}
  if(b.dataset.act==='edelno'){readEdit();S.edit.delConf=false;renderCerca();return}
@@ -423,13 +426,28 @@ function renderNegs(){
  if(!quick.some(n=>n.id===I.neg)){const s=all.find(n=>n.id===I.neg);if(s)quick.push(s)}
  $('negs').innerHTML=quick.map(n=>'<button data-n="'+esc(n.id)+'" aria-pressed="'+(n.id===I.neg)+'">'+esc(n.nome)+'</button>').join('');
  const sorted=[...all].sort((a,b)=>(b.rapido?1:0)-(a.rapido?1:0)||a.nome.localeCompare(b.nome,'it'));
- $('altri-list').innerHTML=sorted.map(n=>'<div class="nrow"><button class="nsel" data-n="'+esc(n.id)+'" aria-pressed="'+(n.id===I.neg)+'">'+esc(n.nome)+' <span class="sub">'+esc(n.luogo||'')+'</span></button><button class="star" data-star="'+esc(n.id)+'" aria-pressed="'+(!!n.rapido)+'" aria-label="Accesso rapido per '+esc(n.nome)+'">'+(n.rapido?'★':'☆')+'</button></div>').join('');
+ $('altri-list').innerHTML=sorted.map(n=>'<div class="nrow"><button class="nsel" data-n="'+esc(n.id)+'" aria-pressed="'+(n.id===I.neg)+'">'+esc(n.nome)+' <span class="sub">'+esc(n.luogo||'')+'</span></button><button class="star" data-star="'+esc(n.id)+'" aria-pressed="'+(!!n.rapido)+'" aria-label="Accesso rapido per '+esc(n.nome)+'">'+(n.rapido?'★':'☆')+'</button><button class="star" data-ned="'+esc(n.id)+'" aria-label="Modifica '+esc(n.nome)+'">✎</button></div>'+(I.nedit===n.id?nedPanel(n):'')).join('');
  $('altri').hidden=!I.altri;$('altri-b').setAttribute('aria-expanded',I.altri);$('altri-b').textContent=I.altri?'Chiudi altri negozi':'Altri negozi';
 }
+function nedPanel(n){const c=R.filter(r=>r.negozio===n.id).length;
+ return '<div class="card" style="margin:0 0 10px;padding:10px 12px"><label for="ne-n" style="margin-top:0">Nome</label><input id="ne-n" value="'+esc(n.nome)+'"><label for="ne-l">Località</label><input id="ne-l" value="'+esc(n.luogo||'')+'">'+
+ '<div class="seg" style="margin-top:10px"><button data-nsave="'+esc(n.id)+'">Salva</button><button data-nx="1">Chiudi</button></div>'+
+ (I.ndel?'<div class="conf" style="border:0;padding:10px 0 0">Eliminare '+esc(n.nome)+(c===1?' e il suo prezzo':c?' e i suoi '+c+' prezzi':'')+'? Non si può annullare.<button class="y" data-nok="'+esc(n.id)+'">Elimina</button><button data-nno="1">Annulla</button></div>':'<button class="more" data-nde="1" style="color:var(--red);margin-top:8px">Elimina negozio</button>')+
+ '<p class="note" id="ne-err" style="margin:6px 0 0"></p></div>'}
 $('negs').onclick=e=>{const b=e.target.closest('button');if(!b)return;I.neg=b.dataset.n;renderNegs()};
 $('altri-b').onclick=()=>{I.altri=!I.altri;renderNegs()};
 $('altri-list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.n){I.neg=b.dataset.n;renderNegs();return}
+ if(b.dataset.ned){I.nedit=I.nedit===b.dataset.ned?null:b.dataset.ned;I.ndel=false;renderNegs();return}
+ if(b.dataset.nx){I.nedit=null;I.ndel=false;renderNegs();return}
+ if(b.dataset.nde){I.ndel=true;const v=[$('ne-n').value,$('ne-l').value];renderNegs();$('ne-n').value=v[0];$('ne-l').value=v[1];return}
+ if(b.dataset.nno){I.ndel=false;renderNegs();return}
+ if(b.dataset.nsave){const n=negs().find(x=>x.id===b.dataset.nsave);if(!n)return;const nome=$('ne-n').value.trim(),luogo=$('ne-l').value.trim();
+  if(!nome){$('ne-err').textContent='Scrivi il nome del negozio.';return}
+  if(negs().some(x=>x.id!==n.id&&norm(x.nome)===norm(nome)&&norm(x.luogo)===norm(luogo))){$('ne-err').textContent='Esiste già un negozio con questo nome.';return}
+  const {id,...rest}=n;try{await store.set('negozi',id,{...rest,nome,luogo});I.nedit=null;renderNegs();renderCerca();$('nerr').textContent='Negozio aggiornato.'}catch(err){$('ne-err').textContent='Modifica non riuscita. Riprova.'}return}
+ if(b.dataset.nok){const id=b.dataset.nok;if(negs().length<=1){$('ne-err').textContent='Deve restare almeno un negozio.';return}
+  try{for(const r of R.filter(r=>r.negozio===id))await store.del('prezzi',r.id);await store.del('negozi',id);I.nedit=null;I.ndel=false;if(I.neg===id)I.neg='';renderNegs();renderCerca();$('nerr').textContent='Negozio eliminato.'}catch(err){$('ne-err').textContent='Eliminazione non riuscita. Riprova.'}return}
  if(b.dataset.star){const n=negs().find(x=>x.id===b.dataset.star);if(!n)return;const {id,...rest}=n;try{if(!N.length&&!local){for(const d of DEFN){if(d.id===id)continue;const {id:i2,...r}=d;await store.set('negozi',i2,r)}}await store.set('negozi',id,{...rest,rapido:!n.rapido})}catch(err){$('nerr').textContent='Modifica non riuscita. Riprova.'}renderNegs()}};
 $('nadd').onclick=async()=>{const nome=$('nn').value.trim(),luogo=$('nl').value.trim();$('nerr').textContent='';
  if(!nome){$('nerr').textContent='Scrivi il nome del negozio.';return}
