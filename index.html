@@ -91,6 +91,11 @@ input[type=text],input[type=date],input:not([type]),select{width:100%;height:48p
 .filebtn{flex:1 1 auto;min-height:46px;display:flex!important;align-items:center;justify-content:center;margin:0!important;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-weight:500!important;font-size:16px!important}
 .lnk{border:0;background:none;padding:6px 0;color:var(--red);font-weight:600;cursor:pointer;text-decoration:underline;font-size:14px}
 .nrow input{flex:1}
+.redit{border-top:1px solid var(--line);padding:12px 14px 14px;background:var(--card)}
+.redit .seg button[aria-pressed=true].ro-off{background:var(--yel);border-color:var(--yel);color:var(--yel-ink)}
+.redit .line input{flex:1 1 0;width:auto}
+.redit .rs{background:var(--red);border-color:var(--red);color:#fff}
+.del{font-size:22px;font-weight:600}
 .fig{position:relative;height:240px;margin-top:10px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .grid{stroke:var(--line);stroke-width:1}.ax{fill:var(--mute);font:12px Barlow,sans-serif}
 .rng{flex-wrap:nowrap}.rng button{flex:1 1 0;min-height:40px;font-size:14px;padding:0 4px;white-space:nowrap}
@@ -211,7 +216,7 @@ const negOf=id=>{const x=negs().find(n=>n.id===id);return x?{n:x.nome,l:x.luogo|
 const stem=s=>norm(s).split(' ')[0].replace(/[aeiou]$/,'');
 const DIX=CATS.flatMap(c=>DICT[c].map(w=>({w,c})));
 function catOf(name){const q=norm(name);if(!q)return '';let hit=DIX.find(d=>norm(d.w)===q);if(hit)return hit.c;let best='';let bl=0;for(const d of DIX){const w=norm(d.w);if(q.includes(w)&&w.length>bl){best=d.c;bl=w.length}}return best}
-const S={tab:'cerca',q:'',prod:null,sub:null,del:null,storico:false,edit:null,rng:'6m',ug:null};
+const S={tab:'cerca',q:'',prod:null,sub:null,del:null,storico:false,edit:null,redit:null,rng:'6m',ug:null};
 const I={nedit:null,ndel:false,scl:{},neg:'emisfero',altri:false,prod:null,nuovo:false,unita:'kg',sub:'',modo:'unit',off:false,sess:[]};
 
 const LK='prezzi-spesa-v1';
@@ -284,8 +289,8 @@ function renderCerca(){
  const stats='<div class="stat"><span>In offerta '+nOff+' volte su '+rows.length+'</span>'+(norm1?'<span>Miglior prezzo normale: '+esc(eur(norm1.prezzo*sc(p,ukey(p,norm1.sotto))).replace(' €',''))+' '+esc(lb(p,ukey(p,norm1.sotto)))+' da '+esc(negOf(norm1.negozio).n)+'</span>':'')+'</div>';
  const showSub=S.sub==='*';
  const row=(r,i)=>{const n=negOf(r.negozio);const bits=[fd(r.data)];if(r.marca)bits.push(esc(r.marca));if(showSub&&r.sotto)bits.push(esc(r.sotto));
-  return '<div class="row'+(r.offerta?' off':'')+'"><div class="in"><div class="w"><div class="neg">'+esc(n.n)+' <span class="sub">'+esc(n.l)+'</span></div><div class="meta">'+(i===0&&!S.storico?'<span class="tag b">Più conveniente</span>':'')+(r.offerta?'<span class="tag o">Offerta</span>':'Normale · ')+bits.join(' · ')+'</div></div><span class="price">'+esc(eur(r.prezzo*sc(p,ukey(p,r.sotto))))+'<small>'+esc(lb(p,ukey(p,r.sotto)).slice(2))+'</small></span><button class="del" data-del="'+esc(r.id)+'" aria-label="Elimina">✕</button></div>'+
-  (S.del===r.id?'<div class="conf">Eliminare questo prezzo?<button class="y" data-yes="'+esc(r.id)+'">Elimina</button><button data-no="1">Annulla</button></div>':'')+'</div>'};
+  return '<div class="row'+(r.offerta?' off':'')+'"><div class="in"><div class="w"><div class="neg">'+esc(n.n)+' <span class="sub">'+esc(n.l)+'</span></div><div class="meta">'+(i===0&&!S.storico?'<span class="tag b">Più conveniente</span>':'')+(r.offerta?'<span class="tag o">Offerta</span>':'Normale · ')+bits.join(' · ')+'</div></div><span class="price">'+esc(eur(r.prezzo*sc(p,ukey(p,r.sotto))))+'<small>'+esc(lb(p,ukey(p,r.sotto)).slice(2))+'</small></span><button class="del" data-rmenu="'+esc(r.id)+'" aria-label="Modifica o elimina" aria-expanded="'+(!!(S.redit&&S.redit.id===r.id))+'">⋮</button></div>'+
+  (S.redit&&S.redit.id===r.id?rePanel(p,r):'')+'</div>'};
  let body;
  if(S.storico){
   const h=[...rows].sort((a,b)=>String(b.data).localeCompare(String(a.data)));
@@ -349,6 +354,22 @@ function drawChart(){
  chartRO=new ResizeObserver(draw);chartRO.observe(s);draw();
 }
 
+function readRe(){const E=S.redit;if(!E||!$('re-p'))return;E.neg=$('re-n').value;E.data=$('re-d').value;E.prezzo=$('re-p').value;E.marca=$('re-m').value;if($('re-s'))E.sotto=$('re-s').value}
+function rePanel(p,r){
+ const E=S.redit;const k=ukey(p,r.sotto);
+ const all=negs();const opts=all.map(n=>'<option value="'+esc(n.id)+'"'+(n.id===E.neg?' selected':'')+'>'+esc(n.nome)+(n.luogo?' · '+esc(n.luogo):'')+'</option>').join('')+(all.some(n=>n.id===E.neg)?'':'<option value="'+esc(E.neg)+'" selected>Negozio eliminato</option>');
+ const subs=(p.sottotipi||[]).filter(s=>ukey(p,s)===k);
+ const tipo=(p.sottotipi||[]).length?'<label for="re-s">Tipo</label><select id="re-s">'+(ukey(p,'')===k?'<option value=""'+(E.sotto===''?' selected':'')+'>Senza tipo</option>':'')+subs.map(s=>'<option'+(s===E.sotto?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select>':'';
+ return '<div class="redit"><label for="re-n" style="margin-top:0">Negozio</label><select id="re-n">'+opts+'</select>'+
+  '<label for="re-d">Data</label><input type="date" id="re-d" value="'+esc(E.data)+'">'+tipo+
+  '<label for="re-p">Prezzo</label><div class="line"><input id="re-p" inputmode="decimal" value="'+esc(E.prezzo)+'"><span class="u">'+esc(lb(p,k))+'</span></div>'+
+  '<div class="lab">Tipo di prezzo</div><div class="seg"><button data-ro="0" aria-pressed="'+(!E.off)+'">Normale</button><button data-ro="1" aria-pressed="'+E.off+'" class="ro-off">Offerta</button></div>'+
+  '<label for="re-m">Marca <span>(facoltativa)</span></label><input id="re-m" value="'+esc(E.marca)+'">'+
+  (E.err?'<p style="color:var(--red);font-size:14px;margin:10px 0 0">'+esc(E.err)+'</p>':'')+
+  '<div class="seg" style="margin-top:12px"><button data-rsave="1" class="rs">Salva</button><button data-rex="1">Chiudi</button></div>'+
+  (E.conf?'<div class="conf" style="border:0;padding:10px 0 0">Eliminare questo prezzo?<button class="y" data-rok="1">Elimina</button><button data-rno="1">Annulla</button></div>':'<button class="more" data-rdel="1" style="color:var(--red);margin-top:8px">Elimina questo prezzo</button>')+
+  '</div>';
+}
 function editState(p){return {id:p.id,scala:{...(p.scala||{})},nome:p.nome,cat:p.categoria||'',unita:UN[p.unita]?p.unita:'kg',tipi:(p.sottotipi||[]).map(s=>({orig:s,nome:s,unita:ukey(p,s)})),removed:[],tconf:-1,err:'',delConf:false}}
 function readEdit(){const E=S.edit;if(!E||!$('e-nome'))return;E.nome=$('e-nome').value;E.cat=$('e-cat').value;
  document.querySelectorAll('[data-ti]').forEach(x=>{const t=E.tipi[+x.dataset.ti];if(t)t.nome=x.value});
@@ -388,6 +409,7 @@ async function saveEdit(){
 }
 $('res').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
+ if(!b.closest('.redit')&&!b.dataset.rmenu)S.redit=null;
  if(b.dataset.p){S.prod=b.dataset.p;S.sub=null;S.del=null;S.storico=false;renderCerca();window.scrollTo(0,0);return}
  if(b.dataset.sub!==undefined){S.sub=b.dataset.sub;S.del=null;S.storico=false;renderCerca();window.scrollTo(0,0);return}
  if(b.dataset.act==='back'){S.edit=null;const p=P.find(x=>x.id===S.prod);if(p&&(p.sottotipi||[]).length&&S.sub!==null)S.sub=null;else{S.prod=null;S.sub=null}S.del=null;S.storico=false;renderCerca();return}
@@ -408,9 +430,23 @@ $('res').addEventListener('click',async e=>{
  if(b.dataset.ug){S.ug=b.dataset.ug;renderCerca();return}
  if(b.dataset.act==='storico'){S.storico=true;renderCerca();return}
  if(b.dataset.act==='conv'){S.storico=false;renderCerca();return}
- if(b.dataset.del){S.del=b.dataset.del;renderCerca();return}
- if(b.dataset.no){S.del=null;renderCerca();return}
- if(b.dataset.yes){const id=b.dataset.yes;S.del=null;try{await store.del('prezzi',id)}catch(err){$('stato').textContent='Eliminazione non riuscita. Riprova.'}renderCerca()}
+ if(b.dataset.rmenu){const r=R.find(x=>x.id===b.dataset.rmenu);const p=P.find(x=>x.id===S.prod);
+  if(!r||!p||(S.redit&&S.redit.id===r.id)){S.redit=null;renderCerca();return}
+  const f=sc(p,ukey(p,r.sotto));
+  S.redit={id:r.id,neg:r.negozio,data:r.data,prezzo:String(Math.round(r.prezzo*f*100000)/100000).replace('.',','),off:!!r.offerta,marca:r.marca||'',sotto:r.sotto||'',conf:false,err:''};renderCerca();return}
+ if(b.dataset.ro!==undefined){readRe();S.redit.off=b.dataset.ro==='1';renderCerca();return}
+ if(b.dataset.rex){S.redit=null;renderCerca();return}
+ if(b.dataset.rdel){readRe();S.redit.conf=true;renderCerca();return}
+ if(b.dataset.rno){readRe();S.redit.conf=false;renderCerca();return}
+ if(b.dataset.rok){const id=S.redit.id;try{await store.del('prezzi',id);S.redit=null;$('stato').textContent='Prezzo eliminato.'}catch(err){S.redit.err='Eliminazione non riuscita. Riprova.'}renderCerca();return}
+ if(b.dataset.rsave){readRe();const E=S.redit;const p=P.find(x=>x.id===S.prod);const r=R.find(x=>x.id===E.id);if(!p||!r)return;
+  const v=num(E.prezzo);E.err='';
+  if(!(v>0))E.err='Scrivi un prezzo valido.';else if(!E.data)E.err='Scegli la data.';
+  if(E.err){renderCerca();return}
+  const f=sc(p,ukey(p,E.sotto));
+  try{await store.update('prezzi',E.id,{negozio:E.neg,data:E.data,prezzo:Math.round(v/f*100000)/100000,offerta:E.off,marca:E.marca.trim(),sotto:E.sotto});S.redit=null;$('stato').textContent='Prezzo aggiornato.'}
+  catch(err){E.err='Salvataggio non riuscito. Riprova.'}
+  renderCerca();return}
 });
 $('q').addEventListener('input',e=>{S.q=e.target.value;renderCerca()});
 $('res').addEventListener('change',async e=>{const s=e.target.closest('select[data-cat]');if(!s)return;try{await store.update('prodotti',s.dataset.cat,{categoria:s.value})}catch(err){$('stato').textContent='Modifica non riuscita. Riprova.'}});
